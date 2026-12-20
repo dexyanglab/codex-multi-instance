@@ -1,0 +1,16 @@
+*.log
+*.exe
+*.pdb
+*.lnk
+*.zip
+*.bak
+*.new
+*.flag
+hub.install
+Instance*/
+.codex/
+user-data/
+preferences.json
+auth.json
+.env*
+.vs/

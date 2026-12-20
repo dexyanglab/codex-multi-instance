@@ -1,2 +1,3 @@
 @echo off
-call "%~dp0Install.cmd" --uninstall
+setlocal EnableExtensions DisableDelayedExpansion
+"%~dp0Install.cmd" --uninstall
