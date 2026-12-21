@@ -18,8 +18,8 @@ using SendObject = System.Collections.Generic.Dictionary<string, object>;
 [assembly:System.Reflection.AssemblyTitle("叠窗 PaneDeck")]
 [assembly:System.Reflection.AssemblyProduct("PaneDeck")]
 [assembly:System.Reflection.AssemblyCompany("PaneDeck Local")]
-[assembly:System.Reflection.AssemblyVersion("2.5.0.0")]
-[assembly:System.Reflection.AssemblyFileVersion("2.5.0.0")]
+[assembly:System.Reflection.AssemblyVersion("2.5.1.0")]
+[assembly:System.Reflection.AssemblyFileVersion("2.5.1.0")]
 partial class Hub:Form {
  class Preferences {
  public bool NativeInput=true,Compact=true,Follow=true,Sound=true,Private=false;
@@ -70,7 +70,7 @@ partial class Hub:Form {
  var band=new Panel{Bounds=new Rectangle(0,0,500,76),BackColor=surface};Controls.Add(band);
  band.Controls.Add(new PictureBox{Image=ico(0).ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(24,15,46,46)});
  line(band,"叠窗  PaneDeck",83,23,267,21,true,Color.White);
- line(band,"v2.5.0",409,24,75,13,true,Color.FromArgb(124,235,211));
+ line(band,"v2.5.1",409,24,75,13,true,Color.FromArgb(124,235,211));
  line(this,"工作区",28,91,300,14,true,blue);
  small=toggle("默认使用紧凑标签栏",124);
  track=toggle("发送消息后自动向下滚动",161);
@@ -1790,7 +1790,7 @@ partial class Hub:Form {
  var desktop=Screen.PrimaryScreen.WorkingArea;MinimumSize=new Size(Math.Min(1110,desktop.Width),Math.Min(815,desktop.Height));
  Size=new Size(Math.Min(1510,desktop.Width),Math.Min(984,desktop.Height));
  mark=new PictureBox{Image=Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom,Cursor=Cursors.Hand};Controls.Add(mark);
- mark.Click+=(s,e)=>configure();tips.SetToolTip(mark,"叠窗 PaneDeck 2.5.0  ·  设置");
+ mark.Click+=(s,e)=>configure();tips.SetToolTip(mark,"叠窗 PaneDeck 2.5.1  ·  设置");
  chatButton=button(this,"聊天中心");chatButton.ForeColor=blue;
  chatButton.Click+=(s,e)=>openChats(0);
  tips.SetToolTip(chatButton,"共享聊天中心   ·   按账号浏览、收藏和接续");

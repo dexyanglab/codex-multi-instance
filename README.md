@@ -2,15 +2,15 @@
 
 在一台 Windows 电脑上管理五个 Codex 登录位置。可以集中查看选中的本地聊天，也可以把一段工作交给另一个已登录账号，在原项目目录里接着做。
 
-**[下载 PaneDeck 2.5.0 安装程序 · Windows x64](https://github.com/dexyanglab/codex-multi-instance/releases/download/v2.5.0/PaneDeck-2.5.0-Setup.exe)** · [发行说明与 SHA-256](https://github.com/dexyanglab/codex-multi-instance/releases/tag/v2.5.0) · [下载源码 ZIP](https://github.com/dexyanglab/codex-multi-instance/archive/refs/tags/v2.5.0.zip)
+**[下载 PaneDeck 2.5.1 安装程序 · Windows x64](https://github.com/dexyanglab/codex-multi-instance/releases/download/v2.5.1/PaneDeck-2.5.1-Setup.exe)** · [发行说明与 SHA-256](https://github.com/dexyanglab/codex-multi-instance/releases/tag/v2.5.1) · [下载源码 ZIP](https://github.com/dexyanglab/codex-multi-instance/archive/refs/tags/v2.5.1.zip)
 
 ## 安装
 
-1. 在 Windows 11 x64 上安装并打开一次 Microsoft Store 版 Codex，确认能正常登录。需启用应用执行别名、.NET Framework 4.8 和 Windows Script Host。
-2. 双击 **PaneDeck-2.5.0-Setup.exe**，选择安装或更新。程序安装到当前 Windows 用户目录，创建工作台、五个位置和共享聊天中心的快捷方式。无需安装开发工具。
+1. 在 Windows 11 x64 上安装并打开一次 Microsoft Store 版 Codex，确认能正常登录。需启用应用执行别名、.NET Framework 4.8。
+2. 双击 **PaneDeck-2.5.1-Setup.exe**，选择安装或更新。程序安装到当前 Windows 用户目录，创建工作台、五个位置和共享聊天中心的快捷方式。无需安装开发工具。
 3. 打开桌面的 **叠窗 PaneDeck (DexYangLab)**。「原版」沿用这台电脑的默认登录。按需打开「实例 2」至「实例 5」，分别用自己有权使用的账号登录。
 
-安装包未做代码签名。下载后可用 PowerShell 运行 `Get-FileHash .\PaneDeck-2.5.0-Setup.exe -Algorithm SHA256`，和同一版本的 `SHA256SUMS.txt` 核对。也可完整解压源码 ZIP，检查脚本后双击 [Install.cmd](Install.cmd) 在本机编译安装。
+安装包未做代码签名。下载后可用 PowerShell 运行 `Get-FileHash .\PaneDeck-2.5.1-Setup.exe -Algorithm SHA256`，和同一版本的 `SHA256SUMS.txt` 核对。也可完整解压源码 ZIP，检查脚本后双击 [Install.cmd](Install.cmd) 在本机编译安装。
 
 本项目独立维护，与 OpenAI 无隶属关系。安装包不包含 Codex 客户端、开发者账号或聊天记录。截图均使用虚构数据。
 

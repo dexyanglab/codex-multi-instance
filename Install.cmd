@@ -17,7 +17,7 @@ set "stage=%TEMP%\PD-%RANDOM%-%RANDOM%-%RANDOM%"
 mkdir "%stage%" || goto fail
 set "result=1"
 set "destination=%~f2"
-set "package=PaneDeck-2.5.0-Setup.exe"
+set "package=PaneDeck-2.5.1-Setup.exe"
 pushd "%stage%" || goto fail
 set "build=winexe"
 if "%action%"=="--check" set "build=exe"

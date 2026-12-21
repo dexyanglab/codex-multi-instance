@@ -8,7 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
 $destination = [IO.Directory]::CreateDirectory($destination).FullName
-$file = 'PaneDeck-2.5.0-Setup.exe'
+$file = 'PaneDeck-2.5.1-Setup.exe'
 $output = Join-Path $destination $file
 $stage = Join-Path $destination ('build-' + [Guid]::NewGuid().ToString('N'))
 $null = [IO.Directory]::CreateDirectory($stage)

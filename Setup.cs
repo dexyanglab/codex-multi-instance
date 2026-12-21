@@ -4,18 +4,20 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
+using System.Text;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("叠窗 PaneDeck 安装程序")]
 [assembly: AssemblyProduct("PaneDeck")]
 [assembly: AssemblyCompany("DexYangLab")]
-[assembly: AssemblyVersion("2.5.0.0")]
-[assembly: AssemblyFileVersion("2.5.0.0")]
+[assembly: AssemblyVersion("2.5.1.0")]
+[assembly: AssemblyFileVersion("2.5.1.0")]
 
 internal static class Setup
 {
     const string Product = "叠窗 PaneDeck";
-    const string Caption = Product + " 2.5.0";
+    const string Caption = Product + " 2.5.1";
     const string Signature = "dexyanglab/codex-multi-instance v1"; // Compatible with the four-slot installer.
     const string Old = "Codex 多开管理器 (DexYangLab).lnk";
     const string App = "CodexHub.exe";
@@ -62,13 +64,74 @@ internal static class Setup
         return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     }
 
-    static bool Ours(dynamic shell, string path, string exe)
+    // Use Unicode shell links even on Windows images where WScript.Shell
+    // converts shortcut paths to the active ANSI code page.
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    class ShellLink { }
+
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"),
+     InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellLinkW
+    {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, IntPtr data, uint flags);
+        void GetIDList(out IntPtr list);
+        void SetIDList(IntPtr list);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder value, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string value);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string path);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder args, int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string args);
+        void GetHotkey(out ushort key);
+        void SetHotkey(ushort key);
+        void GetShowCmd(out int value);
+        void SetShowCmd(int value);
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, out int index);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string path, int index);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+        void Resolve(IntPtr owner, uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+    }
+
+    static void SaveShortcut(string path, string exe, string root, int i)
+    {
+        var link = (IShellLinkW)new ShellLink();
+        try
+        {
+            link.SetPath(exe);
+            link.SetWorkingDirectory(root);
+            link.SetArguments(Arguments(i));
+            link.SetIconLocation(IconFile(root, i), 0);
+            link.SetDescription(i == ChatShortcut ? Product + " · 共享聊天中心" : Product);
+            ((IPersistFile)link).Save(path, true);
+        }
+        finally { Marshal.FinalReleaseComObject(link); }
+    }
+
+    static bool Matches(string path, string exe, string root, int slot)
     {
         if (!File.Exists(path)) return false;
         if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return false;
-        dynamic shortcut = shell.CreateShortcut(path);
-        try { return Same((string)shortcut.TargetPath, exe); }
-        finally { Marshal.FinalReleaseComObject(shortcut); }
+        var link = (IShellLinkW)new ShellLink();
+        try
+        {
+            ((IPersistFile)link).Load(path, 0);
+            var target = new StringBuilder(32768);
+            link.GetPath(target, target.Capacity, IntPtr.Zero, 4);
+            if (!Same(target.ToString(), exe)) return false;
+            if (slot < 0) return true;
+            var work = new StringBuilder(32768);
+            var args = new StringBuilder(1024);
+            var icon = new StringBuilder(32768);
+            int index;
+            link.GetWorkingDirectory(work, work.Capacity);
+            link.GetArguments(args, args.Capacity);
+            link.GetIconLocation(icon, icon.Capacity, out index);
+            return Same(work.ToString(), root) && Same(icon.ToString(), IconFile(root, slot)) && index == 0 &&
+                args.ToString() == (slot == 0 ? "" : slot == ChatShortcut ? "chats" : "open " + slot);
+        }
+        catch (COMException) { return false; }
+        finally { Marshal.FinalReleaseComObject(link); }
     }
 
     static void RequireIdle(string exe)
@@ -104,14 +167,12 @@ internal static class Setup
         else if (!install) return;
         if (!Directory.Exists(desktop)) throw new IOException("无法访问桌面目录。");
         if (!check) RequireIdle(exe);
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-        try
         {
             // Only replace shortcuts targeting the current user's copy of PaneDeck.
             for (int i = 0; i <= ChatShortcut; i++)
             {
                 string path = Link(desktop, i);
-                bool ours = Ours(shell, path, exe);
+                bool ours = Matches(path, exe, root, -1);
                 if (install && (Directory.Exists(path) || File.Exists(path) && !ours))
                     throw new IOException("保留了同名快捷方式，请先改名后重试。\n" + path);
                 if (!install && ours) File.Delete(path);
@@ -156,26 +217,15 @@ internal static class Setup
                 }
                 for (int i = 0; i <= ChatShortcut; i++)
                 {
-                    dynamic link = shell.CreateShortcut(Link(desktop, i));
-                    try
-                    {
-                        link.TargetPath = exe;
-                        link.WorkingDirectory = root;
-                        link.Arguments = Arguments(i);
-                        link.IconLocation = IconFile(root, i) + ",0";
-                        link.Description = i == ChatShortcut ? Product + " · 共享聊天中心" : Product;
-                        link.Save();
-                    }
-                    finally { Marshal.FinalReleaseComObject(link); }
+                    SaveShortcut(Link(desktop, i), exe, root, i);
                 }
             }
             else
             {
                 foreach (var name in Files) File.Delete(Path.Combine(root, name));
             }
-            if (Ours(shell, old, exe)) File.Delete(old);
+            if (Matches(old, exe, root, -1)) File.Delete(old);
         }
-        finally { Marshal.FinalReleaseComObject(shell); }
     }
 
     static int Check()
@@ -203,21 +253,13 @@ internal static class Setup
         Apply(root, desktop, true, true);
         if (File.Exists(old) || Directory.GetFiles(desktop, "*.lnk").Length != 7 ||
             Directory.GetFiles(root, "*.ico").Length != 6 || !File.Exists(exe)) return 3;
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
         for (int i = 0; i <= ChatShortcut; i++)
         {
             string icon = IconFile(root, i);
             using (var image = new Icon(icon)) if (image.Width < 1) return 4;
-            dynamic link = shell.CreateShortcut(Link(desktop, i));
-            if (!Same((string)link.TargetPath, exe) || link.Arguments != (i == 0 ? "" : i == 6 ? "chats" : "open " + i) ||
-                !Same((string)link.WorkingDirectory, root) || !((string)link.IconLocation).StartsWith(icon + ",", StringComparison.OrdinalIgnoreCase))
-                return 5;
-            Marshal.FinalReleaseComObject(link);
+            if (!Matches(Link(desktop, i), exe, root, i)) return 5;
         }
-        dynamic other = shell.CreateShortcut(Link(desktop, 5));
-        other.TargetPath = Path.Combine(sandbox, "unrelated.exe");
-        other.Save();
-        Marshal.FinalReleaseComObject(other);
+        SaveShortcut(Link(desktop, 5), Path.Combine(sandbox, "unrelated.exe"), root, 5);
         try { Apply(root, desktop, true, true); return 6; }
         catch (IOException) { }
         Apply(root, desktop, false, true);
@@ -225,7 +267,6 @@ internal static class Setup
         if (File.ReadAllText(keep) != "sample" || File.Exists(exe) || !File.Exists(Link(desktop, 5)) ||
             Directory.GetFiles(desktop).Length != 1 || Directory.GetFiles(root, "*.ico").Length != 0 ||
             File.ReadAllText(marker) != Signature) return 7;
-        Marshal.FinalReleaseComObject(shell);
         File.Delete(Link(desktop, 5));
         File.Delete(keep);
         File.Delete(marker);
@@ -245,7 +286,7 @@ internal static class Setup
             FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
             ClientSize = new Size(526, 268), Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) })
         {
-            string title = action == "--uninstall" ? "卸载叠窗" : "叠窗 PaneDeck  2.5.0";
+            string title = action == "--uninstall" ? "卸载叠窗" : "叠窗 PaneDeck  2.5.1";
             form.Controls.Add(new Label { Text = title, AutoSize = true, Left = 22, Top = 19,
                 Font = new Font(form.Font.FontFamily, 15, FontStyle.Bold) });
             string overview = action == "--uninstall" ?
