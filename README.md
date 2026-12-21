@@ -4,6 +4,16 @@
 
 **[下载 PaneDeck 2.5.1 安装程序 · Windows x64](https://github.com/dexyanglab/codex-multi-instance/releases/download/v2.5.1/PaneDeck-2.5.1-Setup.exe)** · [发行说明与 SHA-256](https://github.com/dexyanglab/codex-multi-instance/releases/tag/v2.5.1) · [下载源码 ZIP](https://github.com/dexyanglab/codex-multi-instance/archive/refs/tags/v2.5.1.zip)
 
+## 用 Codex 安装
+
+点击代码块右上角的复制按钮，把下面这段话粘贴到自己电脑上的 Codex 里发送即可。
+
+```text
+帮我从 https://github.com/dexyanglab/codex-multi-instance 下载并安装最新版叠窗 PaneDeck，
+使用 GitHub Releases 的安装包，验证 SHA256 后安装，创建桌面快捷方式并测试多开和共享聊天功能。
+保留我现有的账号、配置和聊天记录，直接执行，遇到必须由我确认的操作再提醒我。
+```
+
 ## 安装
 
 1. 在 Windows 11 x64 上安装并打开一次 Microsoft Store 版 Codex，确认能正常登录。需启用应用执行别名、.NET Framework 4.8。
