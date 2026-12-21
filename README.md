@@ -1,20 +1,40 @@
 # 叠窗 PaneDeck · Codex 多开管理器
 
-在 Windows 上把原版 Codex 和四个独立实例放进同一个工作台。每个位置都有固定编号、颜色和自定义备注。展开卡片可以比较额度，收起后能把空间留给当前项目。
+在一台 Windows 电脑上管理五个 Codex 登录位置。可以集中查看选中的本地聊天，也可以把一段工作交给另一个已登录账号，在原项目目录里接着做。
 
-**[下载 2.4 系列源码 ZIP](https://github.com/dexyanglab/codex-multi-instance/archive/refs/heads/main.zip)** · [安装入口](Install.cmd) · [窗口管理源码](Hub.cs) · [安装与自检源码](Setup.cs)
+**[下载 PaneDeck 2.5.0 安装程序 · Windows x64](https://github.com/dexyanglab/codex-multi-instance/releases/download/v2.5.0/PaneDeck-2.5.0-Setup.exe)** · [发行说明与 SHA-256](https://github.com/dexyanglab/codex-multi-instance/releases/tag/v2.5.0) · [下载源码 ZIP](https://github.com/dexyanglab/codex-multi-instance/archive/refs/tags/v2.5.0.zip)
 
-![五个账号的详细额度视图，使用虚构数据](docs/quota.png)
+## 安装
 
-## 开始使用
+1. 在 Windows 11 x64 上安装并打开一次 Microsoft Store 版 Codex，确认能正常登录。需启用应用执行别名、.NET Framework 4.8 和 Windows Script Host。
+2. 双击 **PaneDeck-2.5.0-Setup.exe**，选择安装或更新。程序安装到当前 Windows 用户目录，创建工作台、五个位置和共享聊天中心的快捷方式。无需安装开发工具。
+3. 打开桌面的 **叠窗 PaneDeck (DexYangLab)**。「原版」沿用这台电脑的默认登录。按需打开「实例 2」至「实例 5」，分别用自己有权使用的账号登录。
 
-1. 在 Windows 11 x64 上安装并打开一次 Microsoft Store 版 Codex。启用应用执行别名，准备好系统自带的 .NET Framework 4.8 和 Windows Script Host。
-2. 下载并完整解压 ZIP。检查脚本后双击 **Install.cmd**，确认安装到当前用户目录。安装程序在本机编译源码，创建管理器和五个实例的桌面快捷方式。保留解压目录以便卸载。
-3. 打开桌面的 **叠窗 PaneDeck (DexYangLab)**。点击「原版」沿用默认登录，点击「实例 2」至「实例 5」分别登录。初次使用请在每个窗口核对账号。
+安装包未做代码签名。下载后可用 PowerShell 运行 `Get-FileHash .\PaneDeck-2.5.0-Setup.exe -Algorithm SHA256`，和同一版本的 `SHA256SUMS.txt` 核对。也可完整解压源码 ZIP，检查脚本后双击 [Install.cmd](Install.cmd) 在本机编译安装。
 
-本项目独立维护，与 OpenAI 无隶属关系。源码包不含 Codex 客户端、登录数据或预编译程序。请遵循相应服务条款和组织规定，按授权使用各账号。
+本项目独立维护，与 OpenAI 无隶属关系。安装包不包含 Codex 客户端、开发者账号或聊天记录。截图均使用虚构数据。
 
-## 2.4 工作台
+## 共享聊天中心
+
+点击工作台的「聊天中心」，或从桌面打开「共享聊天中心」。第一次打开时「已共享」为空。选择顶部编号查看对应账号的本地会话，选中一条后点击「加入共享」。可以按标题或项目筛选会话，按 Ctrl+F 查找已加载的正文，按 F5 刷新。较早的内容通过「更早消息」或「加载更多会话」读取。
+
+![共享聊天中心可查看不同来源的消息并定位历史会话](docs/chat-center.png)
+
+**共享范围仅限这台电脑的当前 Windows 用户。** 原会话保留在来源实例。取消共享只移除本地引用。退出来源账号、切换工作区、归档或删除原会话后，引用可能暂时不可用。新电脑安装后只显示那台电脑可读取的本地记录。图片、语音等附件可能只显示占位提示。
+
+### 跨账号接续
+
+1. 在来源会话中点击「跨账号接续」。如果只想带走少量文字，先选中片段，再勾选「只引用选中的片段」。
+2. 核对目标账号、工作区和项目目录。逐字检查可编辑简报，删掉私密内容、密钥及不应跨工作区分享的信息。自动遮盖只能识别部分格式。点击「取消」可放弃发送。
+3. 确认发送后，目标账号会在同一本地项目目录创建**新会话**，保留原会话，并在「已共享」关联两段记录。首轮仅以只读方式确认交接，会使用目标账号额度。原项目上下文仍可能生效，继续修改文件前请核对目标会话权限。
+
+![选择接续目标并编辑将要发送的简报](docs/handoff.png)
+
+若目标位置呈灰色，请检查登录状态。接续需要原项目目录仍可访问。若发送状态不确定，先在目标账号核对新会话，避免重复发送。
+
+## 工作台
+
+![五个账号的详细额度视图](docs/quota.png)
 
 | 想做的事 | 操作 |
 | --- | --- |
@@ -34,15 +54,24 @@
 
 - 标准安装目录为 `%LOCALAPPDATA%\DexYangLab\CodexHub`。原版使用当前用户的 `%USERPROFILE%\.codex`。实例 2 至 5 分别使用安装目录下的 `InstanceN\codex-home`、`user-data` 和 `Projects`，用于配置与会话、客户端状态和启动目录。
 - 备注与显示偏好保存在 `%LOCALAPPDATA%\PaneDeck\preferences.json`。不要公开安装目录、偏好文件、窗口日志或实例数据。
+- 共享列表使用 Windows DPAPI 按当前用户加密，保存到 `%LOCALAPPDATA%\PaneDeck\shared-threads.v1.bin`。索引只保留来源标识、会话引用、关联和置顶状态，不保存正文、标题或项目路径。请只在可信的 Windows 用户环境中使用，注意保护剪贴板里主动复制的内容。
 - 管理器调用本机 Codex 查询账号和额度，读取本地登录信息中的订阅字段，并从会话事件和客户端日志判断滚动与通知时机。客户端会按登录状态与官方服务通信。可用额度、订阅信息及通知以客户端实际支持为准。
 - 各实例共用 Windows 用户权限，均可访问该用户有权访问的文件。避免多个实例同时编辑同一个文件。
 
 ## 更新、卸载与自检
 
-保存任务，退出管理器及相关实例后，解压新版并运行 **Install.cmd**。旧版四位置安装可沿用原目录，安装器会补齐第五个位置和快捷方式。自建目录不会自动迁移。
+保存任务并退出管理器、独立聊天中心及相关实例，再运行新版安装程序。旧版标准安装可直接升级，安装器会补齐快捷方式。自建目录不会自动迁移。
 
-在解压目录双击 **Uninstall.cmd** 可移除程序、图标和对应快捷方式。安装标记、设置、登录数据、项目与会话会保留。
+重新打开安装程序选择卸载，或在源码目录双击 [Uninstall.cmd](Uninstall.cmd)，可移除程序、图标和对应快捷方式。安装标记、偏好、共享列表、登录数据、项目与会话会保留。
 
-在解压目录的 PowerShell 中运行 `.\Install.cmd --check` 可以在临时目录验证编译、快捷方式、图标、旧版升级、重复安装及卸载保留数据。自检不会启动 Codex。
+在源码根目录用 Windows PowerShell 运行以下命令，可在本机构建安装包并进行隔离测试。测试使用临时目录和虚构数据。
+
+```powershell
+.\Install.cmd --check
+powershell.exe -NoProfile -File .\tests\Run-Offline.ps1
+powershell.exe -NoProfile -File .\Build-Installer.ps1 -OutDir .\dist
+```
+
+[工作台与聊天中心源码](Hub.cs) · [安装程序源码](Setup.cs) · [构建脚本](Build-Installer.ps1)
 
 如果找不到客户端，请检查 Store 安装和 Windows「应用执行别名」。客户端更新可能改变启动参数、窗口行为和额度接口。出现异常时先确认账号和进程状态，保留原数据，并尝试独立显示。

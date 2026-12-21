@@ -6,53 +6,56 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
+[assembly: AssemblyTitle("叠窗 PaneDeck 安装程序")]
+[assembly: AssemblyProduct("PaneDeck")]
+[assembly: AssemblyCompany("DexYangLab")]
+[assembly: AssemblyVersion("2.5.0.0")]
+[assembly: AssemblyFileVersion("2.5.0.0")]
+
 internal static class Setup
 {
     const string Product = "叠窗 PaneDeck";
+    const string Caption = Product + " 2.5.0";
     const string Signature = "dexyanglab/codex-multi-instance v1"; // Compatible with the four-slot installer.
     const string Old = "Codex 多开管理器 (DexYangLab).lnk";
     const string App = "CodexHub.exe";
-    static string Source;
-    static readonly string Build = AppDomain.CurrentDomain.BaseDirectory;
+    const int ChatShortcut = 6;
+    static readonly string[] Files = { "0.ico", "1.ico", "2.ico", "3.ico", "4.ico", "5.ico", App };
 
-    [DllImport("user32.dll")]
-    static extern bool DestroyIcon(IntPtr icon);
-
-    static void WriteIcon(string dest, int slot)
+    // The only source of installable files is the installer assembly's resources.
+    // Never look for an application or icons alongside a downloaded installer.
+    static void Unpack(string stage)
     {
-        string source = Path.Combine(Source, slot + ".ico");
-        if (File.Exists(source))
+        var package = Assembly.GetExecutingAssembly();
+        foreach (string name in Files)
         {
-            using (var icon = new Icon(source))
-                if (icon.Width < 1) throw new InvalidDataException("无效图标 " + source);
-            File.Copy(source, dest);
-            return;
-        }
-        string[] colors = { "#242B45", "#147565", "#245EB4", "#864599", "#B34C21", "#A63865" };
-        using (var bitmap = new Bitmap(64, 64))
-        using (var g = Graphics.FromImage(bitmap))
-        using (var brush = new SolidBrush(ColorTranslator.FromHtml(colors[slot])))
-        using (var font = new Font("Segoe UI", 39, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-        {
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.FillEllipse(brush, 1, 1, 62, 62);
-            g.DrawString(slot == 0 ? "P" : slot.ToString(), font, Brushes.White, new RectangleF(0,-1,64,64), fmt);
-            var handle = bitmap.GetHicon();
-            try
+            string path = Path.Combine(stage, name);
+            using (var input = package.GetManifestResourceStream("PaneDeck." + name))
             {
-                using (var icon = Icon.FromHandle(handle))
-                using (var stream = File.Create(dest)) icon.Save(stream);
+                if (input == null || input.Length == 0) throw new InvalidDataException("安装包不完整，请重新下载。");
+                using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
+                    input.CopyTo(output);
             }
-            finally { DestroyIcon(handle); }
+            if (name == App)
+            {
+                var binary = AssemblyName.GetAssemblyName(path);
+                if (binary.Name != "CodexHub" || binary.Version != package.GetName().Version)
+                    throw new InvalidDataException("程序与安装包的版本不一致。");
+            }
+            else using (var icon = new Icon(path))
+                if (icon.Width < 1) throw new InvalidDataException("无效图标 " + name);
         }
     }
 
     static string Link(string desktop, int i)
     {
-        string label = i == 0 ? Product : i == 1 ? "Codex 原版" : "Codex 实例 " + i;
+        string label = i == 0 ? Product : i == ChatShortcut ? "共享聊天中心" :
+            i == 1 ? "Codex 原版" : "Codex 实例 " + i;
         return Path.Combine(desktop, label + " (DexYangLab).lnk");
     }
+
+    static string Arguments(int i) { return i == 0 ? "" : i == ChatShortcut ? "chats" : "open " + i; }
+    static string IconFile(string root, int i) { return Path.Combine(root, (i == ChatShortcut ? 0 : i) + ".ico"); }
 
     static bool Same(string a, string b)
     {
@@ -63,7 +66,9 @@ internal static class Setup
     {
         if (!File.Exists(path)) return false;
         if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) return false;
-        return Same((string)shell.CreateShortcut(path).TargetPath, exe);
+        dynamic shortcut = shell.CreateShortcut(path);
+        try { return Same((string)shortcut.TargetPath, exe); }
+        finally { Marshal.FinalReleaseComObject(shortcut); }
     }
 
     static void RequireIdle(string exe)
@@ -86,8 +91,15 @@ internal static class Setup
         if (Directory.Exists(root))
         {
             if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0 ||
-                !File.Exists(marker) || File.ReadAllText(marker) != Signature)
+                !File.Exists(marker) || (File.GetAttributes(marker) & FileAttributes.ReparsePoint) != 0 ||
+                File.ReadAllText(marker) != Signature)
                 throw new IOException("此目录不属于安装程序，未做更改。\n" + root);
+            foreach (string name in Files)
+            {
+                string path = Path.Combine(root, name);
+                if (Directory.Exists(path) || File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("程序文件位置已被目录或链接占用，未做更改。\n" + path);
+            }
         }
         else if (!install) return;
         if (!Directory.Exists(desktop)) throw new IOException("无法访问桌面目录。");
@@ -96,7 +108,7 @@ internal static class Setup
         try
         {
             // Only replace shortcuts targeting the current user's copy of PaneDeck.
-            for (int i = 0; i <= 5; i++)
+            for (int i = 0; i <= ChatShortcut; i++)
             {
                 string path = Link(desktop, i);
                 bool ours = Ours(shell, path, exe);
@@ -106,21 +118,16 @@ internal static class Setup
             }
             if (install)
             {
-                string binary = Path.Combine(Build, App);
-                AssemblyName.GetAssemblyName(binary);
                 Directory.CreateDirectory(root);
                 if (!File.Exists(marker)) File.WriteAllText(marker, Signature);
                 string stage = Directory.CreateDirectory(Path.Combine(root, "s-" + Guid.NewGuid().ToString("N").Substring(0, 16))).FullName;
-                string[] files = { "0.ico", "1.ico", "2.ico", "3.ico", "4.ico", "5.ico", App };
                 try
                 {
-                    // Validate all resources before touching the installed copy.
-                    for (int i = 0; i <= 5; i++) WriteIcon(Path.Combine(stage, files[i]), i);
-                    File.Copy(binary, Path.Combine(stage, App));
+                    Unpack(stage);
                     int committed = 0;
                     try
                     {
-                        foreach (var name in files)
+                        foreach (var name in Files)
                         {
                             string temp = Path.Combine(stage, name);
                             string target = Path.Combine(root, name);
@@ -133,35 +140,38 @@ internal static class Setup
                     {
                         for (int j = committed - 1; j >= 0; j--)
                         {
-                            string previous = Path.Combine(stage, files[j] + ".bak");
-                            string target = Path.Combine(root, files[j]);
+                            string previous = Path.Combine(stage, Files[j] + ".bak");
+                            string target = Path.Combine(root, Files[j]);
                             if (File.Exists(previous)) File.Replace(previous, target, null);
                             else File.Delete(target);
                         }
                         throw;
                     }
-                    foreach (var name in files) File.Delete(Path.Combine(stage, name + ".bak"));
+                    foreach (var name in Files) File.Delete(Path.Combine(stage, name + ".bak"));
                 }
                 finally
                 {
-                    foreach (var name in files) File.Delete(Path.Combine(stage, name));
+                    foreach (var name in Files) File.Delete(Path.Combine(stage, name));
                     if (Directory.GetFileSystemEntries(stage).Length == 0) Directory.Delete(stage);
                 }
-                for (int i = 0; i <= 5; i++)
+                for (int i = 0; i <= ChatShortcut; i++)
                 {
                     dynamic link = shell.CreateShortcut(Link(desktop, i));
-                    link.TargetPath = exe;
-                    link.WorkingDirectory = root;
-                    link.Arguments = i == 0 ? "" : "open " + i;
-                    link.IconLocation = Path.Combine(root, i + ".ico") + ",0";
-                    link.Description = Product;
-                    link.Save();
+                    try
+                    {
+                        link.TargetPath = exe;
+                        link.WorkingDirectory = root;
+                        link.Arguments = Arguments(i);
+                        link.IconLocation = IconFile(root, i) + ",0";
+                        link.Description = i == ChatShortcut ? Product + " · 共享聊天中心" : Product;
+                        link.Save();
+                    }
+                    finally { Marshal.FinalReleaseComObject(link); }
                 }
             }
             else
             {
-                File.Delete(exe);
-                for (int i = 0; i <= 5; i++) File.Delete(Path.Combine(root, i + ".ico"));
+                foreach (var name in Files) File.Delete(Path.Combine(root, name));
             }
             if (Ours(shell, old, exe)) File.Delete(old);
         }
@@ -171,7 +181,8 @@ internal static class Setup
     static int Check()
     {
         // No real desktop, settings, credentials, Codex processes or app launch.
-        string sandbox = Directory.CreateDirectory(Path.Combine(Build, "测试 安装")).FullName;
+        string sandbox = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),
+            "PaneDeck-测试 " + Guid.NewGuid().ToString("N"))).FullName;
         string root = Path.Combine(sandbox, "app");
         string desktop = Directory.CreateDirectory(Path.Combine(sandbox, "desktop")).FullName;
         string exe = Path.Combine(root, App);
@@ -180,32 +191,40 @@ internal static class Setup
         string old = Path.Combine(desktop, Old);
         File.Move(Link(desktop, 0), old);
         File.Delete(Link(desktop, 5));
+        File.Delete(Link(desktop, ChatShortcut));
         File.Delete(Path.Combine(root, "5.ico"));
         string folder = Directory.CreateDirectory(Path.Combine(root, @"Instance2\Projects")).FullName;
         string keep = Path.Combine(folder, "keep.txt");
         File.WriteAllText(keep, "sample");
         Apply(root, desktop, true, true);
+        // Upgrade from the previous six-shortcut release and reinstall.
+        File.Delete(Link(desktop, ChatShortcut));
         Apply(root, desktop, true, true);
-        if (File.Exists(old) || Directory.GetFiles(desktop, "*.lnk").Length != 6 ||
+        Apply(root, desktop, true, true);
+        if (File.Exists(old) || Directory.GetFiles(desktop, "*.lnk").Length != 7 ||
             Directory.GetFiles(root, "*.ico").Length != 6 || !File.Exists(exe)) return 3;
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-        for (int i = 0; i <= 5; i++)
+        for (int i = 0; i <= ChatShortcut; i++)
         {
-            string icon = Path.Combine(root, i + ".ico");
+            string icon = IconFile(root, i);
             using (var image = new Icon(icon)) if (image.Width < 1) return 4;
             dynamic link = shell.CreateShortcut(Link(desktop, i));
-            if (!Same((string)link.TargetPath, exe) || link.Arguments != (i == 0 ? "" : "open " + i) ||
+            if (!Same((string)link.TargetPath, exe) || link.Arguments != (i == 0 ? "" : i == 6 ? "chats" : "open " + i) ||
                 !Same((string)link.WorkingDirectory, root) || !((string)link.IconLocation).StartsWith(icon + ",", StringComparison.OrdinalIgnoreCase))
                 return 5;
+            Marshal.FinalReleaseComObject(link);
         }
         dynamic other = shell.CreateShortcut(Link(desktop, 5));
         other.TargetPath = Path.Combine(sandbox, "unrelated.exe");
         other.Save();
+        Marshal.FinalReleaseComObject(other);
         try { Apply(root, desktop, true, true); return 6; }
         catch (IOException) { }
         Apply(root, desktop, false, true);
+        Apply(root, desktop, false, true);
         if (File.ReadAllText(keep) != "sample" || File.Exists(exe) || !File.Exists(Link(desktop, 5)) ||
-            Directory.GetFiles(desktop).Length != 1 || Directory.GetFiles(root, "*.ico").Length != 0) return 7;
+            Directory.GetFiles(desktop).Length != 1 || Directory.GetFiles(root, "*.ico").Length != 0 ||
+            File.ReadAllText(marker) != Signature) return 7;
         Marshal.FinalReleaseComObject(shell);
         File.Delete(Link(desktop, 5));
         File.Delete(keep);
@@ -218,30 +237,67 @@ internal static class Setup
         return 0;
     }
 
+    static DialogResult Choose(string root, string action)
+    {
+        bool exists = File.Exists(Path.Combine(root, "hub.install"));
+        using (var form = new Form { Text = Caption, StartPosition = FormStartPosition.CenterScreen,
+            Font = new Font("Microsoft YaHei UI", 10F), AutoScaleMode = AutoScaleMode.Font,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            ClientSize = new Size(526, 268), Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) })
+        {
+            string title = action == "--uninstall" ? "卸载叠窗" : "叠窗 PaneDeck  2.5.0";
+            form.Controls.Add(new Label { Text = title, AutoSize = true, Left = 22, Top = 19,
+                Font = new Font(form.Font.FontFamily, 15, FontStyle.Bold) });
+            string overview = action == "--uninstall" ?
+                "移除程序、图标和对应的桌面快捷方式。" :
+                "仅为当前用户安装，创建管理器、共享聊天中心和五个实例的桌面快捷方式。使用前请安装 Microsoft Store 版 Codex。";
+            form.Controls.Add(new Label { Text = overview, Bounds = new Rectangle(24, 62, 480, 50) });
+            form.Controls.Add(new Label { Text = "更新和卸载均会保留账号、设置、项目和聊天记录。",
+                Bounds = new Rectangle(24, 116, 480, 25) });
+            form.Controls.Add(new TextBox { Text = root, ReadOnly = true, TabStop = false,
+                Bounds = new Rectangle(24, 148, 478, 28) });
+            var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel,
+                Bounds = new Rectangle(410, 206, 92, 37) };
+            form.Controls.Add(cancel);
+            form.CancelButton = cancel;
+            if (action != "--uninstall") form.Controls.Add(new Button {
+                Text = exists ? "更新或重新安装" : "安装", DialogResult = DialogResult.Yes,
+                Bounds = new Rectangle(252, 206, 146, 37) });
+            if (action == "--uninstall" || action == "" && exists)
+                form.Controls.Add(new Button { Text = "卸载…", DialogResult = DialogResult.No,
+                    Bounds = new Rectangle(24, 206, 96, 37) });
+            return form.ShowDialog();
+        }
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
-        if (args.Length != 2) return 2;
+        if (args.Length > 1) return 2;
+        string action = args.Length == 0 ? "" : args[0];
+        if (action != "" && action != "--check" && action != "--install" && action != "--uninstall") return 2;
         try
         {
-            Source = Path.GetFullPath(args[1]);
-            if (args[0] == "--check") return Check();
-            bool install = args[0] == "--install";
-            if (!install && args[0] != "--uninstall") return 2;
+            if (action == "--check") return Check();
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (String.IsNullOrEmpty(local)) throw new IOException("无法获取当前用户的本地应用目录。");
             string root = Path.Combine(local, @"DexYangLab\CodexHub");
-            string text = install ? "为当前用户安装或更新叠窗，并创建六个桌面快捷方式？\n旧版实例数据会保留。"
-                                  : "卸载叠窗及相关快捷方式？\n将保留实例数据、偏好设置、项目和登录状态。";
-            if (MessageBox.Show(text + "\n\n" + root, Product, MessageBoxButtons.OKCancel) != DialogResult.OK)
+            DialogResult choice = Choose(root, action);
+            if (choice != DialogResult.Yes && choice != DialogResult.No) return 0;
+            bool install = choice == DialogResult.Yes;
+            if (!install && MessageBox.Show("确定移除叠窗以及对应快捷方式？账号、设置、聊天和项目都会保留。",
+                Caption, MessageBoxButtons.OKCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.OK)
                 return 0;
             Apply(root, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), install, false);
-            MessageBox.Show(install ? "安装完成。请先安装并启动 Microsoft Store 版 Codex，再打开桌面上的叠窗。"
+            MessageBox.Show(install ? "安装完成。请从桌面打开「叠窗 PaneDeck」或「共享聊天中心」。"
                                     : "卸载完成。实例数据仍保留在\n" + root, Product);
             return 0;
         }
         catch (Exception ex)
         {
-            if (args[0] == "--check") Console.Error.WriteLine(ex);
+            if (action == "--check") Console.Error.WriteLine(ex);
             else MessageBox.Show(ex.Message, Product, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }

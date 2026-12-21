@@ -14,3 +14,8 @@ preferences.json
 auth.json
 .env*
 .vs/
+dist/
+*.bin
+*.sqlite*
+*.jsonl
+codex-home/

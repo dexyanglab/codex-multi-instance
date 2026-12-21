@@ -1,0 +1,48 @@
+name: Publish PaneDeck for Windows
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Fetch the tagged public source
+        run: |
+          git init --quiet
+          if ($LASTEXITCODE) { throw 'Could not initialize the working tree' }
+          git -c core.autocrlf=false fetch --quiet --depth=1 "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY.git" $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw 'Could not fetch the release revision' }
+          git checkout --quiet --detach FETCH_HEAD
+          if ($LASTEXITCODE -or (git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Unexpected release revision' }
+      - name: Test source install, upgrade, uninstall and offline conversations
+        run: |
+          & .\Install.cmd --check
+          if ($LASTEXITCODE) { throw 'Installer check failed' }
+          & powershell.exe -NoProfile -File .\tests\Run-Offline.ps1
+          if ($LASTEXITCODE) { throw 'Chat checks failed' }
+      - name: Build and verify the standalone installer
+        run: |
+          & powershell.exe -NoProfile -File .\Build-Installer.ps1 -OutDir .\dist
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $pkg = Get-Item -LiteralPath "dist/PaneDeck-$version-Setup.exe"
+          if ($pkg.VersionInfo.FileVersion -ne "$version.0") { throw 'Unexpected installer version' }
+          $hash = (Get-FileHash -LiteralPath $pkg.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($pkg.Name)" | Set-Content -LiteralPath dist/SHA256SUMS.txt -Encoding ascii
+      - name: Publish the verified installer and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          gh release create "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --verify-tag --title "叠窗 PaneDeck $version · Windows x64" --notes-file "docs/$version.md" "dist/PaneDeck-$version-Setup.exe" "dist/SHA256SUMS.txt"
+          if ($LASTEXITCODE) { throw 'Release upload failed' }
