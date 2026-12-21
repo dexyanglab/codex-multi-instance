@@ -147,10 +147,14 @@ partial class Hub
     // account change on the second identity check, before any turn is submitted.
     internal static void MockServer(string[] args)
     {
-        Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
-        int slot = Enumerable.Range(1,5).Single(i => home(i) == Environment.GetEnvironmentVariable("CODEX_HOME"));
-        AssertTest(Environment.GetEnvironmentVariable("CODEX_ELECTRON_USER_DATA_PATH") ==
-            (slot == 1 ? null : data(slot)), "data directory");
+        // Hosted workers can have redirected pipes without an attached console.
+        // Bind UTF-8 streams directly instead of changing the console code pages.
+        Console.SetIn(new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false)));
+        Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
+        int slot = Enumerable.Range(1,5).Single(i => String.Equals(home(i),
+            Environment.GetEnvironmentVariable("CODEX_HOME"), StringComparison.OrdinalIgnoreCase));
+        AssertTest(String.Equals(Environment.GetEnvironmentVariable("CODEX_ELECTRON_USER_DATA_PATH"),
+            slot == 1 ? null : data(slot), StringComparison.OrdinalIgnoreCase), "data directory");
         int logins = 0;
         string original = ThreadName(slot), fresh = Guid.NewGuid().ToString("D");
         var json = new JavaScriptSerializer();

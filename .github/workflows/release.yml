@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/release-version'
+      - '.github/workflows/release.yml'
 
 concurrency:
   group: panedeck-release
@@ -35,6 +36,10 @@ jobs:
           if ($LASTEXITCODE) { throw 'Create the version tag first' }
           git -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
           if ($LASTEXITCODE) { throw 'Could not check out the requested tag' }
+          # Only the test harness follows the manifest revision. The app,
+          # installer, icons and release notes come from the immutable tag.
+          git -c core.autocrlf=false checkout "$env:GITHUB_SHA" -- tests
+          if ($LASTEXITCODE) { throw 'Could not load release tests' }
           "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
       - name: Test source install, upgrade, uninstall and offline conversations
         run: |

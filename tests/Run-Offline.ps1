@@ -1,4 +1,4 @@
-# Run from the repository root on Windows:
+﻿# Run from the repository root on Windows:
 # powershell -NoProfile -File .\tests\Run-Offline.ps1
 # No installation, Codex process, account or network connection is needed.
 [CmdletBinding()]
@@ -25,6 +25,10 @@ $code = Set-TestSeam $code 'Environment.GetFolderPath(Environment.SpecialFolder.
 $code = Set-TestSeam $code 'Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)' 'Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profile")'
 # Offline.cs supplies cli() and runs the mock stdio server in this same test executable.
 $code = Set-TestSeam $code 'static string cli(){' 'static string UnusedInstalledCli(){'
+# Keep diagnostic details inside the synthetic test client. The public app still
+# suppresses any output from real account processes.
+$code = Set-TestSeam $code 'c.child.ErrorDataReceived += delegate { };' 'c.child.ErrorDataReceived += (s,e) => { if(e.Data != null) Console.Error.WriteLine(e.Data); };'
+$code = Set-TestSeam $code 'catch { throw new ChatReadError("读取失败，请检查来源实例的登录状态后刷新。"); }' 'catch (Exception ex) { throw new Exception("Mock reader failed", ex); }'
 
 $parent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $name = 'PaneDeck-test-' + [guid]::NewGuid().ToString('N')
