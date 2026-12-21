@@ -1,9 +1,15 @@
 name: Publish PaneDeck for Windows
 
 on:
+  workflow_dispatch:
   push:
-    tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+'
+    branches: [main]
+    paths:
+      - '.github/release-version'
+
+concurrency:
+  group: panedeck-release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -16,14 +22,20 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - name: Fetch the tagged public source
+      - name: Read the release version and fetch the matching tag
         run: |
           git init --quiet
           if ($LASTEXITCODE) { throw 'Could not initialize the working tree' }
-          git -c core.autocrlf=false fetch --quiet --depth=1 "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY.git" $env:GITHUB_SHA
-          if ($LASTEXITCODE) { throw 'Could not fetch the release revision' }
-          git checkout --quiet --detach FETCH_HEAD
-          if ($LASTEXITCODE -or (git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Unexpected release revision' }
+          $remote = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY.git"
+          git fetch --quiet --no-tags --depth=1 $remote $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw 'Could not read the release manifest' }
+          $tag = git show 'FETCH_HEAD:.github/release-version'
+          if ($LASTEXITCODE -or $tag -isnot [string] -or $tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid release tag' }
+          git fetch --quiet --depth=1 $remote "refs/tags/$tag"
+          if ($LASTEXITCODE) { throw 'Create the version tag first' }
+          git -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD
+          if ($LASTEXITCODE) { throw 'Could not check out the requested tag' }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
       - name: Test source install, upgrade, uninstall and offline conversations
         run: |
           & .\Install.cmd --check
@@ -34,7 +46,7 @@ jobs:
         run: |
           & powershell.exe -NoProfile -File .\Build-Installer.ps1 -OutDir .\dist
           if ($LASTEXITCODE) { throw 'Build failed' }
-          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $version = $env:RELEASE_TAG.Substring(1)
           $pkg = Get-Item -LiteralPath "dist/PaneDeck-$version-Setup.exe"
           if ($pkg.VersionInfo.FileVersion -ne "$version.0") { throw 'Unexpected installer version' }
           $hash = (Get-FileHash -LiteralPath $pkg.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -43,6 +55,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $version = $env:GITHUB_REF_NAME.Substring(1)
-          gh release create "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --verify-tag --title "叠窗 PaneDeck $version · Windows x64" --notes-file "docs/$version.md" "dist/PaneDeck-$version-Setup.exe" "dist/SHA256SUMS.txt"
+          $version = $env:RELEASE_TAG.Substring(1)
+          gh release create "$env:RELEASE_TAG" --repo "$env:GITHUB_REPOSITORY" --verify-tag --title "叠窗 PaneDeck $version · Windows x64" --notes-file "docs/$version.md" "dist/PaneDeck-$version-Setup.exe" "dist/SHA256SUMS.txt"
           if ($LASTEXITCODE) { throw 'Release upload failed' }
